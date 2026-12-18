@@ -1,6 +1,13 @@
 from tkinter import *
 
-from gpiozero import Motor, DigitalInputDevice
+from gpiozero import Motor, DigitalInputDevice, Servo
+
+#Servo Pins
+servo = Servo(25, initial_value=-1)
+
+reject_next = False
+accepted_count = 0
+rejected_count = 0
 
 #Sensor Pins
 sensor = DigitalInputDevice(22, pull_up=True)
@@ -20,6 +27,16 @@ title = Label(root, text="Conveyor Belt Control", font=("Arial", 28))
 title.grid(row=0, column=0, columnspan=3, pady=20)
 
 #FUNCTIONS
+def reject_box():
+    global reject_next
+
+    reject_next = True
+    button_reject.config(text="Reject Armed")
+
+def move_servo():
+    servo.mid()
+    root.after(700, servo.min)
+
 def start_motor():
     motor.forward()
     status.config(text="Status: RUNNING", fg="green")
@@ -29,12 +46,26 @@ def stop_motor():
     status.config(text="Status: STOPPED", fg="red")
 
 def check_sensor():
-    global count, box_detected
+    global count, box_detected, reject_next
+    global accepted_count, rejected_count
 
     if sensor.is_active:
-        if not box_detected and motor.is_active:
+        if not box_detected:
+
             count = count + 1
             total.config(text="Total: " + str(count))
+
+            if reject_next:
+                move_servo()
+                rejected_count = rejected_count + 1
+                rejected.config(text="Rejected: " + str(rejected_count))
+
+                reject_next = False
+                button_reject.config(text="Reject Next Box")
+
+            else:
+                accepted_count = accepted_count + 1
+                accepted.config(text="Accepted: " + str(accepted_count))
 
         box_detected = True
 
@@ -42,7 +73,6 @@ def check_sensor():
         box_detected = False
 
     root.after(50, check_sensor)
-
 # STATUS
 status = Label(root, text="Status: STOPPED", font=("Arial", 18), fg="red")
 status.grid(row=1, column=0, columnspan=3, pady=10)
@@ -70,7 +100,7 @@ button_stop.grid(row=3, column=2, pady=10)
 
 # REJECT BUTTON
 button_reject = Button(root, text="Reject Next Box",
-                       padx=50, pady=20, bg="orange")
+                       padx=50, pady=20, bg="orange", command = reject_box)
 
 button_reject.grid(row=4, column=0, columnspan=3, pady=10)
 
